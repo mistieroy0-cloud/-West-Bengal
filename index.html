@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Public Service Agency</title>
+    
+    <link rel="manifest" href="data:application/manifest+json,{'name':'Public Service Agency','short_name':'PSA','start_url':'.','display':'standalone','background_color':'#0047ff','theme_color':'#0047ff','icons':[{'src':'https://cdn-icons-png.flaticon.com/512/1063/1063376.png','sizes':'512x512','type':'image/png'}]}">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+
+    <style>
+        body { background: #f4f7fe; }
+        .banner-container { position: relative; height: 200px; overflow: hidden; border-radius: 20px; margin: 15px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .slide { position: absolute; width: 100%; height: 100%; opacity: 0; transition: opacity 1s ease-in-out; }
+        .slide.active { opacity: 1; }
+        .cat-card { background: white; border-radius: 20px; overflow: hidden; border: 1px solid #eef0f5; transition: 0.3s; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        .cat-card:hover { transform: translateY(-8px); box-shadow: 0 12px 25px rgba(0,0,0,0.1); }
+        #chatWindow { display: none; position: fixed; bottom: 90px; right: 20px; width: 330px; height: 480px; z-index: 2000; border-radius: 25px; box-shadow: 0 15px 50px rgba(0,0,0,0.2); flex-direction: column; overflow: hidden; }
+        .install-pulse { animation: pulse 1.5s infinite; background: linear-gradient(90deg, #ff0055, #ff5e00); }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <header class="bg-blue-700 p-5 sticky top-0 z-[1000] flex justify-between items-center shadow-xl">
+        <div class="flex items-center gap-3">
+            <div class="bg-white p-2 rounded-xl text-blue-700 font-black">PSA</div>
+            <h1 class="text-white text-lg font-black italic tracking-tighter uppercase">Public Service Agency</h1>
+        </div>
+        <button onclick="adminAuth()" class="bg-white/20 p-2 rounded-full text-white">🔐</button>
+    </header>
+
+    <div id="pwaBanner" class="px-4 py-2 hidden">
+        <button id="pwaBtn" class="install-pulse w-full py-4 rounded-2xl text-white font-black text-sm uppercase tracking-widest shadow-lg">
+            ⬇️ DOWNLOAD OFFICIAL APP
+        </button>
+    </div>
+
+    <div class="banner-container">
+        <img src="https://img.freepik.com/free-vector/cleaning-service-horizontal-banner_23-2148530398.jpg" class="slide active">
+        <img src="https://img.freepik.com/free-vector/professional-plumbing-services-ad-template_23-2148914041.jpg" class="slide">
+        <img src="https://img.freepik.com/free-vector/flat-world-job-day-background_23-2148119054.jpg" class="slide">
+    </div>
+
+    <div class="px-5 mb-5">
+        <div class="flex items-center bg-white rounded-2xl p-2 border-2 border-blue-100 shadow-sm">
+            <input type="text" id="mainSearch" onkeyup="smartSearch()" placeholder="Search Jobs, Rooms, Services (বাংলা বা ইংলিশ)..." class="w-full p-3 outline-none text-sm font-semibold">
+            <button class="bg-blue-600 text-white px-6 py-3 rounded-xl font-bold">Search</button>
+        </div>
+    </div>
+
+    <div id="serviceGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 p-4 pb-32">
+        </div>
+
+    <button onclick="openChat()" class="fixed bottom-6 right-6 bg-blue-600 text-white p-4 rounded-full shadow-2xl z-[1500] flex items-center gap-2">
+        <img src="https://cdn-icons-png.flaticon.com/512/134/134914.png" class="w-6 h-6 invert">
+        <span class="font-bold text-xs uppercase">Help Center</span>
+    </button>
+
+    <div id="chatWindow" class="bg-white flex flex-col border">
+        <div class="bg-blue-700 p-4 text-white flex justify-between items-center">
+            <span class="font-bold uppercase text-xs">PSA Live Support</span>
+            <button onclick="openChat()">✕</button>
+        </div>
+        <div id="chatBox" class="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50 text-xs"></div>
+        <div class="p-3 border-t bg-white flex gap-2">
+            <input type="text" id="chatInput" placeholder="Write message..." class="flex-1 p-3 bg-gray-100 rounded-xl outline-none border">
+            <button onclick="sendMsg('Customer')" class="bg-blue-600 text-white px-5 rounded-xl font-bold">SEND</button>
+        </div>
+    </div>
+
+    <div id="adminPanel" class="fixed inset-0 bg-gray-900 z-[3000] p-4 hidden overflow-y-auto">
+        <div class="flex justify-between items-center mb-6 bg-gray-800 p-4 rounded-2xl border border-gray-700 shadow-2xl">
+            <h2 class="text-green-400 font-black italic">PSA ADMIN DASHBOARD</h2>
+            <button onclick="location.reload()" class="text-red-400 font-bold uppercase text-xs">Logout</button>
+        </div>
+        
+        <div class="mb-8 bg-gray-800 p-4 rounded-2xl border border-blue-500/30">
+            <h3 class="text-white text-xs font-bold mb-4 uppercase text-blue-400">Live Customer Chat</h3>
+            <div id="adminChatView" class="h-48 overflow-y-auto mb-3 bg-gray-900 p-3 rounded-xl border border-gray-700 space-y-2 text-[10px]"></div>
+            <div class="flex gap-2">
+                <input type="text" id="adminReply" placeholder="Reply to customer..." class="flex-1 p-3 bg-gray-700 text-white rounded-xl">
+                <button onclick="sendMsg('Admin')" class="bg-green-600 text-white px-6 rounded-xl font-bold">REPLY</button>
+            </div>
+        </div>
+
+        <div id="reqList" class="space-y-4 pb-20"></div>
+    </div>
+
+    <div id="bookModal" class="fixed inset-0 bg-black/80 hidden z-[4000] flex items-center justify-center p-5 backdrop-blur-md">
+        <div class="bg-white w-full max-w-sm rounded-[30px] p-8">
+            <h2 id="catName" class="text-2xl font-black text-blue-700 mb-6 italic border-b-2 pb-2"></h2>
+            <div class="space-y-4">
+                <input type="text" id="uName" placeholder="Full Name" class="w-full p-4 bg-gray-100 rounded-2xl border outline-none">
+                <input type="number" id="uPhone" placeholder="Phone Number" class="w-full p-4 bg-gray-100 rounded-2xl border outline-none">
+                <input type="text" id="uLoc" placeholder="Full Address" class="w-full p-4 bg-gray-100 rounded-2xl border outline-none">
+                <button onclick="submitReq()" class="w-full bg-blue-700 text-white py-5 rounded-2xl font-black text-lg shadow-xl uppercase">Confirm Order</button>
+                <button onclick="closeModal()" class="w-full text-gray-400 font-bold mt-2">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyATxne5IejhbvXQ4nRAI_ggfR1LzSrx1Fo",
+            authDomain: "sasta-bazaar-5a1f6.firebaseapp.com",
+            databaseURL: "https://sasta-bazaar-5a1f6-default-rtdb.firebaseio.com",
+            projectId: "sasta-bazaar-5a1f6",
+            storageBucket: "sasta-bazaar-5a1f6.firebasestorage.app",
+            messagingSenderId: "109171472455",
+            appId: "1:109171472455:web:e1a20952f4bcb56e0a5962"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // 1000+ Advanced Categories Logic
+        const rawCats = [
+            {n: "Room Rent (রুম ভাড়া)", t: "rent", i: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=300"},
+            {n: "Flat For Sale (ফ্ল্যাট বিক্রি)", t: "flat", i: "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=300"},
+            {n: "Company Jobs (চাকরি)", t: "job", i: "https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=300"},
+            {n: "Shop Staff (দোকানে লোক)", t: "staff", i: "https://images.unsplash.com/photo-1556740734-7938647793ac?w=300"},
+            {n: "Patient Care (রোগী দেখা)", t: "nurse", i: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=300"},
+            {n: "Baby Sitter (বাচ্চা রাখা)", t: "baby", i: "https://images.unsplash.com/photo-1581578731548-c64695ce6958?w=300"},
+            {n: "Maid/Servant (কাজের লোক)", t: "maid", i: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=300"},
+            {n: "Software Development", t: "it", i: "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=300"},
+            {n: "New Business Idea", t: "business", i: "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=300"},
+            {n: "Electrician (ইলেকট্রিশিয়ান)", t: "electrician", i: "https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=300"},
+            {n: "Old Item Sale (পুরানো মাল)", t: "old", i: "https://images.unsplash.com/photo-1558489580-faa74691fdc5?w=300"},
+            {n: "Driver (ড্রাইভার)", t: "driver", i: "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=300"}
+        ];
+
+        // ১০০০ পূরণ করার জন্য ডাইনামিক ক্যাটাগরি জেনারেটর
+        for(let j=1; j<=1000; j++) {
+            if(j > 12) rawCats.push({n: `Special Service ID ${j}`, t: "service", i: `https://loremflickr.com/300/300/professional?lock=${j}`});
+        }
+
+        function loadCats(list) {
+            const g = document.getElementById('serviceGrid');
+            g.innerHTML = "";
+            list.slice(0, 100).forEach(c => {
+                g.innerHTML += `
+                <div class="cat-card" onclick="openModal('${c.n}')">
+                    <img src="${c.i}" class="w-full h-32 object-cover bg-gray-200">
+                    <div class="p-4 text-center">
+                        <p class="font-black text-gray-800 text-[10px] uppercase leading-tight">${c.n}</p>
+                    </div>
+                </div>`;
+            });
+        }
+
+        // PWA App Installation
+        let pwa;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault(); pwa = e;
+            document.getElementById('pwaBanner').style.display = 'block';
+        });
+        document.getElementById('pwaBtn').onclick = () => { if(pwa) pwa.prompt(); };
+
+        // Banner Slider Logic
+        let currentSlide = 0;
+        function slideBanners() {
+            let slides = document.querySelectorAll('.slide');
+            slides[currentSlide].classList.remove('active');
+            currentSlide = (currentSlide + 1) % slides.length;
+            slides[currentSlide].classList.add('active');
+            setTimeout(slideBanners, 4000);
+        }
+
+        // Search Engine (Supports multi-language)
+        function smartSearch
